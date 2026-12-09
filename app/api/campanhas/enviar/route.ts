@@ -3,6 +3,7 @@ import { exigirAcesso } from "../../../../lib/gate";
 import { criarClienteSupabaseAdmin } from "../../../../lib/supabase/admin";
 import { descriptografarToken, limparVariavelOAuth } from "../../../../lib/email-oauth";
 import { podeEnviarCampanha } from "../../../../lib/planos";
+import { CAMPOS_CONEXAO_ZOHO, baseMailZoho, remetenteZoho, tokenZoho, type ConexaoZoho } from "../../../../lib/zoho";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -19,14 +20,6 @@ function substituir(template: string, alvo: { nome?: string | null; empresa?: st
     .replaceAll("[Seu Nome]", "")
     .replaceAll("[Seu Contato]", "")
     .replaceAll("[Nome da Empresa]", alvo.empresa || "sua empresa");
-}
-
-function emailRemetenteZoho(valor: string): string {
-  try {
-    const parsed = JSON.parse(valor) as Array<{ mailId?: string; isPrimary?: boolean }>;
-    if (Array.isArray(parsed)) return parsed.find((item) => item.isPrimary)?.mailId ?? parsed[0]?.mailId ?? "";
-  } catch {}
-  return valor;
 }
 
 async function obterToken(provedor: string, refreshToken: string): Promise<string> {
@@ -63,7 +56,7 @@ export async function POST(request: Request) {
   if (!campanha) return NextResponse.json({ erro: "Campanha não encontrada." }, { status: 404 });
   if (!campanha.assunto || !campanha.corpo) return NextResponse.json({ erro: "Gere e salve a mensagem antes de enviar." }, { status: 400 });
 
-  const { data: conexao } = await adminSeguro.from("email_conexoes").select("email, provedor, account_id, refresh_token_criptografado").eq("usuario_id", usuarioId).maybeSingle();
+  const { data: conexao } = await adminSeguro.from("email_conexoes").select(`provedor, ${CAMPOS_CONEXAO_ZOHO}`).eq("usuario_id", usuarioId).maybeSingle<ConexaoZoho & { provedor: string }>();
   if (!conexao) return NextResponse.json({ erro: "Conecte Gmail, Outlook ou Zoho antes de enviar." }, { status: 400 });
   const { data: destinatarios } = await supabase.from("campanha_destinatarios").select("id, email, nome, empresa, cargo, company_id, status").eq("campanha_id", campanhaId).eq("organizacao_id", orgId).in("status", ["nao_contatado", "falhou"]).limit(25);
   if (!destinatarios?.length) return NextResponse.json({ erro: "A campanha não possui destinatários pendentes." }, { status: 400 });
@@ -90,7 +83,7 @@ export async function POST(request: Request) {
   const dataUso = new Date().toISOString().slice(0, 10);
 
   let token: string;
-  try { token = await obterToken(conexao.provedor, descriptografarToken(conexao.refresh_token_criptografado)); } catch (erro) { return NextResponse.json({ erro: erro instanceof Error ? erro.message : "Conexão de e-mail inválida." }, { status: 400 }); }
+  try { token = conexao.provedor === "zoho" ? await tokenZoho(adminSeguro, conexao) : await obterToken(conexao.provedor, descriptografarToken(conexao.refresh_token_criptografado)); } catch (erro) { return NextResponse.json({ erro: erro instanceof Error ? erro.message : "Conexão de e-mail inválida." }, { status: 400 }); }
   await supabase.from("campanhas").update({ status: "enviando", atualizado_em: new Date().toISOString() }).eq("id", campanhaId);
   let enviados = 0;
   let falhas = 0;
@@ -124,7 +117,8 @@ export async function POST(request: Request) {
   const assuntoCampanha = campanha!.assunto;
   const corpoCampanha = campanha!.corpo;
   const provedorConexao = conexao!.provedor;
-  const emailConexao = conexao!.email;
+  const remetenteConexao = remetenteZoho(conexao!);
+  const baseZoho = baseMailZoho(conexao!);
   const accountIdConexao = conexao!.account_id;
 
   // Envia UM destinatário com reserva de cota + retry com backoff.
@@ -139,7 +133,7 @@ export async function POST(request: Request) {
       }
       if (provedorConexao === "zoho") {
         if (!accountIdConexao) throw new Error("Conta Zoho sem accountId.");
-        return fetch(`https://mail.zoho.com/api/accounts/${accountIdConexao}/messages`, { method: "POST", headers: { Authorization: `Zoho-oauthtoken ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ fromAddress: emailRemetenteZoho(emailConexao), toAddress: destinatario.email, subject: assunto, content: corpoEmail, mailFormat: "plaintext" }), signal: AbortSignal.timeout(30000) });
+        return fetch(`${baseZoho}/api/accounts/${encodeURIComponent(accountIdConexao)}/messages`, { method: "POST", headers: { Authorization: `Zoho-oauthtoken ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ fromAddress: remetenteConexao, toAddress: destinatario.email, subject: assunto, content: corpoEmail, mailFormat: "plaintext" }), signal: AbortSignal.timeout(30000) });
       }
       const raw = [`To: ${destinatario.email}`, `Subject: ${assunto}`, "Content-Type: text/plain; charset=utf-8", "", corpoEmail].join("\r\n");
       return fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ raw: base64Url(raw) }), signal: AbortSignal.timeout(30000) });
