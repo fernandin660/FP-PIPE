@@ -2,6 +2,7 @@
 
 /* eslint-disable react-hooks/preserve-manual-memoization */
 
+import EmailsDoLead from "../../../components/email/EmailsDoLead";
 import { useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -193,6 +194,7 @@ const ROTULO_EVENTO: Record<string, string> = {
   cadencia_iniciada: "Cadência iniciada",
   oportunidade_atualizada: "Dados da oportunidade atualizados",
   disparo_enviado: "Disparo em massa (e-mail enviado)",
+  email_enviado: "E-mail enviado",
 };
 
 const COR_ATIVIDADE_STATUS: Record<string, string> = {
@@ -3045,6 +3047,17 @@ return (
                   </div>
                 </div>
               </section>
+
+              {/* E-mails (caixa conectada) */}
+              {leadDetalhe.company_id && (
+                <EmailsDoLead
+                  key={leadDetalhe.id}
+                  companyId={leadDetalhe.company_id}
+                  leadPipelineId={leadDetalhe.id}
+                  emailSugerido={leadDetalhe.pessoa?.email ?? leadDetalhe.company?.email ?? null}
+                  nomeSugerido={leadDetalhe.pessoa?.nome ?? null}
+                />
+              )}
 
               {/* Histórico */}
               <section className="bg-pipe-bg border border-pipe-border rounded-xl p-4">

@@ -1,5 +1,6 @@
 "use client";
 
+import EmailsDoLead from "../../../../../components/email/EmailsDoLead";
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import MolduraCrm from "../../../../../components/crm/MolduraCrm";
@@ -306,6 +307,8 @@ export default function PaginaOrganizacao({ params }: PageProps<"/crm/organizaco
                 </ul>
               )}
             </section>
+
+            <EmailsDoLead companyId={id} />
 
             {/* Histórico */}
             <section className="rounded-2xl border border-pipe-border bg-white">

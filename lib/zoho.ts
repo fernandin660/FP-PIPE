@@ -140,8 +140,12 @@ export function remetenteZoho(conexao: Pick<ConexaoZoho, "remetente" | "email">)
   return conexao.remetente || conexao.email;
 }
 
-export function baseMailZoho(conexao: Pick<ConexaoZoho, "servidor_mail" | "servidor_contas">): string {
-  return conexao.servidor_mail || servidorMailDe(servidorContasValido(conexao.servidor_contas) ?? SERVIDOR_CONTAS_PADRAO);
+/**
+ * Servidor da API de e-mail. Sempre derivado do servidor de contas VALIDADO
+ * (nunca lido direto do banco: o próprio usuário pode editar a sua linha).
+ */
+export function baseMailZoho(conexao: Pick<ConexaoZoho, "servidor_contas">): string {
+  return servidorMailDe(servidorContasValido(conexao.servidor_contas) ?? SERVIDOR_CONTAS_PADRAO);
 }
 
 /** Envia um e-mail pela caixa do usuário. Devolve o messageId da Zoho, se vier. */

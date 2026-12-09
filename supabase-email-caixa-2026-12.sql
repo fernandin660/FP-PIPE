@@ -1,0 +1,8 @@
+-- Caixa de e-mail conectada (Fase 1). Aplicado via MCP em 2026-12-09.
+-- email_conexoes: + access_token_criptografado, access_token_expira_em,
+--   servidor_contas, servidor_mail, enderecos, remetente.
+-- email_mensagens: mensagens sincronizadas (RLS: dono vê tudo; equipe vê
+--   só as "compartilhado", vinculadas a empresa/lead). Escrita só servidor.
+-- email_sync: estado da sincronização por usuário.
+-- email_vinculos(org, emails[]): acha empresa/contato pelo e-mail.
+-- pg_cron "email-sync" a cada 10 min → POST /api/cron/email-sync.

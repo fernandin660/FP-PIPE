@@ -12,6 +12,7 @@ const ABAS: { href: string; rotulo: string; tambem?: string[] }[] = [
   { href: "/crm", rotulo: "Negócios" },
   { href: "/crm/organizacoes", rotulo: "Organizações" },
   { href: "/crm/pessoas", rotulo: "Contatos" },
+  { href: "/crm/email", rotulo: "E-mail" },
   { href: "/hoje", rotulo: "Atividades", tambem: ["/crm/calendario"] },
   { href: "/crm/relatorios", rotulo: "Relatórios" },
   { href: "/crm/configuracoes", rotulo: "Configurações" },
